@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b09">
+  <meta name="description" content="DulaZpot — discover music faster. Find songs, artists and albums, then open them on Spotify.">
+  <title>DulaZpot — Discover Music</title>
+  <link rel="preconnect" href="https://itunes.apple.com">
+  <link rel="preconnect" href="https://open.spotify.com">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="DulaZpot home"><span class="brand-mark">D</span><span>DulaZ<span class="green">pot</span></span></a>
+    <div class="top-note"><span class="live-dot"></span> MUSIC DISCOVERY</div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="eyebrow"><span class="eyebrow-line"></span> YOUR MUSIC. ONE SEARCH.</div>
+      <h1>Find the music<br>that <span class="gradient-text">moves you.</span></h1>
+      <p class="hero-copy">Search songs, artists and albums in seconds.<br>Find it here. Open it on Spotify.</p>
+
+      <form id="search-form" class="search-box">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
+        <input id="search-input" type="search" autocomplete="off" placeholder="What do you want to find?" aria-label="Search music">
+        <button id="search-button" type="submit">Search <span>↗</span></button>
+      </form>
+      <div class="search-hint">Try a song, artist, album, or even a Sinhala title.</div>
+
+      <div class="filter-row" role="group" aria-label="Search category">
+        <button class="filter active" data-type="all">All</button>
+        <button class="filter" data-type="song">Songs</button>
+        <button class="filter" data-type="artist">Artists</button>
+        <button class="filter" data-type="album">Albums</button>
+      </div>
+    </section>
+
+    <section class="results-section" aria-live="polite">
+      <div class="section-head">
+        <div><div class="section-kicker" id="result-kicker">START EXPLORING</div><h2 id="result-title">Discover music</h2></div>
+        <div class="result-count" id="result-count"></div>
+      </div>
+      <div id="status" class="status-panel">
+        <div class="status-icon">♫</div>
+        <h3>Your next favourite is out there.</h3>
+        <p>Search above to discover music from around the world.</p>
+        <div class="quick-searches">
+          <button data-query="Yohani">Yohani</button>
+          <button data-query="The Weeknd">The Weeknd</button>
+          <button data-query="A.R. Rahman">A.R. Rahman</button>
+          <button data-query="Taylor Swift">Taylor Swift</button>
+        </div>
+      </div>
+      <div id="results" class="results-grid"></div>
+      <button id="load-more" class="load-more hidden">Load more results</button>
+    </section>
+  </main>
+
+  <footer>
+    <a class="footer-brand" href="#">DulaZ<span class="green">pot</span></a>
+    <p>Discover here. Listen on Spotify.</p>
+    <small>DulaZpot is an independent music discovery tool and is not affiliated with Spotify or Apple.</small>
+  </footer>
+</body>
+</html>
