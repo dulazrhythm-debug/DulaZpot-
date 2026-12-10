@@ -1,3 +1,4 @@
+
 const form = document.querySelector("#search-form");
 const input = document.querySelector("#search-input");
 const resultsEl = document.querySelector("#results");
@@ -7,114 +8,354 @@ const kickerEl = document.querySelector("#result-kicker");
 const countEl = document.querySelector("#result-count");
 const moreBtn = document.querySelector("#load-more");
 const filters = [...document.querySelectorAll(".filter")];
-let activeType = "all", currentTerm = "", allResults = [], shown = 0;
+
+let activeType = "all";
+let currentTerm = "";
+let allResults = [];
+let shown = 0;
+let requestNumber = 0;
+
 const PAGE_SIZE = 24;
 
-function spotifySearchUrl(term) {
-  return "https://open.spotify.com/search/" + encodeURIComponent(term);
+function normalize(value = "") {
+  return String(value)
+    .normalize("NFKC")
+    .toLocaleLowerCase()
+    .replace(/[’‘`]/g, "'")
+    .replace(/[^\p{L}\p{N}\s']/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
-function spotifyItemUrl(item) {
-  // Spotify catalog IDs are not supplied by the public iTunes Search endpoint.
-  // Search Spotify using the exact title + artist instead of inventing a track URL.
-  const query = [item.trackName || item.collectionName || "", item.artistName || ""].filter(Boolean).join(" ");
-  return spotifySearchUrl(query);
+
+function escapeHtml(value = "") {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[c]));
 }
-function escapeHtml(value="") {
-  return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-}
-function yearOf(date) {
-  if (!date) return "";
-  const d = new Date(date);
-  return Number.isNaN(d.getTime()) ? "" : d.getFullYear();
-}
+
 function itemType(item) {
   if (item.wrapperType === "artist") return "artist";
   if (item.wrapperType === "collection") return "album";
   return "song";
 }
-function filteredResults() {
-  return activeType === "all" ? allResults : allResults.filter(x => itemType(x) === activeType);
+
+function yearOf(date) {
+  if (!date) return "";
+  const d = new Date(date);
+  return Number.isNaN(d.getTime()) ? "" : d.getFullYear();
 }
-function render(reset=false) {
+
+function scoreText(value, query) {
+  const text = normalize(value);
+  const q = normalize(query);
+
+  if (!text || !q) return 0;
+  if (text === q) return 120;
+  if (text.startsWith(q)) return 90;
+  if (text.includes(q)) return 70;
+
+  const words = q.split(" ").filter(Boolean);
+  const matched = words.filter(w => text.includes(w)).length;
+
+  return words.length ? matched / words.length * 45 : 0;
+}
+
+function relevance(item, query) {
+  const type = itemType(item);
+
+  const title = type === "artist"
+    ? item.artistName
+    : item.trackName || item.collectionName || "";
+
+  const artist = item.artistName || "";
+  const album = item.collectionName || "";
+
+  const titleScore = scoreText(title, query);
+  const artistScore = scoreText(artist, query);
+  const albumScore = scoreText(album, query);
+
+  if (type === "artist") return titleScore + 12;
+
+  if (type === "song") {
+    return Math.max(
+      titleScore,
+      artistScore + 8,
+      albumScore - 8
+    );
+  }
+
+  return Math.max(titleScore, artistScore - 12);
+}
+
+// Spotify search with song and artist information.
+// Exact Spotify track IDs are not available from the iTunes catalogue.
+function spotifySearchUrl(item) {
+  const type = itemType(item);
+
+  const title = type === "artist"
+    ? item.artistName || ""
+    : item.trackName || item.collectionName || "";
+
+  const artist = type === "artist"
+    ? ""
+    : item.artistName || "";
+
+  const query = [
+    `${type}:"${title}"`,
+    artist ? `artist:"${artist}"` : ""
+  ].filter(Boolean).join(" ");
+
+  return "https://open.spotify.com/search/" +
+    encodeURIComponent(query);
+}
+
+function filteredResults() {
+  return activeType === "all"
+    ? allResults
+    : allResults.filter(x => itemType(x) === activeType);
+}
+
+function render(reset = false) {
   const list = filteredResults();
-  if (reset) { shown = 0; resultsEl.innerHTML = ""; }
+
+  if (reset) {
+    shown = 0;
+    resultsEl.innerHTML = "";
+  }
+
   const next = list.slice(shown, shown + PAGE_SIZE);
+
   next.forEach(item => {
     const type = itemType(item);
-    const name = type === "artist" ? item.artistName : (item.trackName || item.collectionName || "Unknown title");
-    const subtitle = type === "artist" ? (item.primaryGenreName || "Artist") : (item.artistName || "Unknown artist");
-    const album = type === "song" ? (item.collectionName || "") : (type === "album" ? "Album" : "");
-    const image = item.artworkUrl100 ? item.artworkUrl100.replace("100x100bb", "400x400bb") : "";
-    const year = yearOf(item.releaseDate);
-    const query = type === "artist" ? item.artistName : [item.trackName || item.collectionName, item.artistName].filter(Boolean).join(" ");
+
+    const name = type === "artist"
+      ? item.artistName
+      : item.trackName || item.collectionName || "Unknown title";
+
+    const subtitle = type === "artist"
+      ? item.primaryGenreName || "Artist"
+      : item.artistName || "Unknown artist";
+
+    const album = type === "song"
+      ? item.collectionName || ""
+      : type === "album" ? "Album" : "";
+
+    const image = item.artworkUrl100
+      ? item.artworkUrl100.replace(/100x100bb/g, "400x400bb")
+      : "";
+
+    const spotifyUrl = spotifySearchUrl(item);
+
     const card = document.createElement("article");
     card.className = "music-card";
+
     card.innerHTML = `
-      <div class="cover-wrap">${image ? `<img class="cover" loading="lazy" src="${escapeHtml(image)}" alt="${escapeHtml(name)} cover">` : `<div class="cover-placeholder">♫</div>`}
+      <div class="cover-wrap">
+        ${image
+          ? `<img class="cover" loading="lazy"
+              src="${escapeHtml(image)}"
+              alt="${escapeHtml(name)} cover">`
+          : `<div class="cover-placeholder">♫</div>`
+        }
         <span class="card-type">${escapeHtml(type)}</span>
       </div>
-      <h3 title="${escapeHtml(name)}">${escapeHtml(name)}</h3>
-      <div class="artist" title="${escapeHtml(subtitle)}">${escapeHtml(subtitle)}</div>
-      ${album ? `<div class="album" title="${escapeHtml(album)}">${escapeHtml(album)}</div>` : ""}
-      <div class="card-bottom"><span class="year">${year || (type === "artist" ? "Artist" : "")}</span>
-        <a class="spotify-link" href="${spotifySearchUrl(query)}" target="_blank" rel="noopener noreferrer" aria-label="Find ${escapeHtml(name)} on Spotify">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8A10.2 10.2 0 1 0 12 22.2 10.2 10.2 0 0 0 12 1.8Zm4.68 14.7a.64.64 0 0 1-.88.21c-2.42-1.48-5.46-1.81-9.04-.99a.64.64 0 1 1-.29-1.25c3.92-.9 7.29-.52 10 1.15.3.18.4.58.21.88Zm1.25-2.78a.8.8 0 0 1-1.1.26c-2.77-1.7-6.99-2.2-10.26-1.2a.8.8 0 1 1-.47-1.53c3.74-1.13 8.39-.58 11.57 1.37.38.23.5.72.26 1.1Zm.11-2.9c-3.32-1.97-8.8-2.15-11.97-1.19a.96.96 0 1 1-.56-1.83c3.64-1.1 9.68-.89 13.5 1.38a.96.96 0 0 1-.97 1.65Z"/></svg>
+
+      <h3 title="${escapeHtml(name)}">
+        ${escapeHtml(name)}
+      </h3>
+
+      <div class="artist">
+        ${escapeHtml(subtitle)}
+      </div>
+
+      ${album ? `<div class="album">${escapeHtml(album)}</div>` : ""}
+
+      <div class="card-bottom">
+        <span class="year">${yearOf(item.releaseDate) || ""}</span>
+
+        <a class="spotify-link"
+           href="${escapeHtml(spotifyUrl)}"
+           target="_blank"
+           rel="noopener noreferrer">
+
           Spotify ↗
         </a>
-      </div>`;
+      </div>
+    `;
+
     resultsEl.appendChild(card);
   });
+
   shown += next.length;
-  countEl.textContent = `${list.length} result${list.length === 1 ? "" : "s"}`;
-  moreBtn.classList.toggle("hidden", shown >= list.length || list.length === 0);
+
+  countEl.textContent =
+    `${list.length} result${list.length === 1 ? "" : "s"}`;
+
+  moreBtn.classList.toggle(
+    "hidden",
+    shown >= list.length || list.length === 0
+  );
+
   statusEl.classList.toggle("hidden", list.length > 0);
+
   if (!list.length) {
-    statusEl.innerHTML = `<div class="status-icon">⌕</div><h3>No results in this category.</h3><p>Try another filter or a different search.</p>`;
+    statusEl.innerHTML = `
+      <div class="status-icon">⌕</div>
+      <h3>No results in this category.</h3>
+      <p>Try another search.</p>
+    `;
   }
 }
+
+async function requestCatalog(term, country) {
+  const url =
+    `https://itunes.apple.com/search?term=${encodeURIComponent(term)}` +
+    `&media=music&entity=song,musicArtist,album&limit=200&country=${country}`;
+
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    throw new Error("Music catalogue unavailable.");
+  }
+
+  const data = await response.json();
+  return data.results || [];
+}
+
 async function search(term) {
   currentTerm = term.trim();
+
   if (!currentTerm) return;
+
+  const thisRequest = ++requestNumber;
+
   input.value = currentTerm;
-  titleEl.textContent = `Results for “${currentTerm}”`;
+
+  titleEl.textContent = `Results for "${currentTerm}"`;
   kickerEl.textContent = "MUSIC SEARCH";
+
   countEl.textContent = "";
   resultsEl.innerHTML = "";
+
   moreBtn.classList.add("hidden");
   statusEl.classList.remove("hidden");
-  statusEl.innerHTML = `<div class="status-icon">⌕</div><h3>Finding your music...</h3><p>Searching the music catalogue.</p>`;
+
+  statusEl.innerHTML = `
+    <div class="status-icon">⌕</div>
+    <h3>Finding your music...</h3>
+    <p>Searching music catalogue.</p>
+  `;
+
   try {
-    // Public Apple/iTunes Search API: no API key or payment card required.
-    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(currentTerm)}&media=music&entity=song,musicArtist,album&limit=200&country=LK`;
-    const response = await fetch(url);
-    if (!response.ok) throw new Error("Search service is temporarily unavailable.");
-    const data = await response.json();
-    allResults = (data.results || []).filter(x => x.wrapperType === "track" || x.wrapperType === "artist" || x.wrapperType === "collection");
-    allResults.sort((a,b) => {
-      const score = x => (x.wrapperType === "track" ? 0 : x.wrapperType === "artist" ? 1 : 2);
-      return score(a) - score(b);
+    let results = await requestCatalog(currentTerm, "LK");
+
+    if (thisRequest !== requestNumber) return;
+
+    if (results.length < 12) {
+      const extra = await requestCatalog(currentTerm, "US");
+
+      if (thisRequest !== requestNumber) return;
+
+      results = results.concat(extra);
+    }
+
+    const seen = new Set();
+
+    allResults = results.filter(item => {
+      if (!["track", "artist", "collection"].includes(item.wrapperType)) {
+        return false;
+      }
+
+      const key = `${item.wrapperType}:${
+        item.trackId || item.artistId || item.collectionId || ""
+      }`;
+
+      if (seen.has(key)) return false;
+
+      seen.add(key);
+      return true;
     });
+
+    allResults.sort((a, b) => {
+      const difference =
+        relevance(b, currentTerm) - relevance(a, currentTerm);
+
+      if (difference) return difference;
+
+      const rank = x =>
+        x.wrapperType === "track" ? 0 :
+        x.wrapperType === "artist" ? 1 : 2;
+
+      return rank(a) - rank(b);
+    });
+
     if (!allResults.length) {
-      statusEl.innerHTML = `<div class="status-icon">♫</div><h3>No matches found.</h3><p>Try another spelling, artist name, or a shorter search.</p>`;
-      statusEl.classList.remove("hidden");
+      statusEl.innerHTML = `
+        <div class="status-icon">♫</div>
+        <h3>No matches found.</h3>
+        <p>Try another spelling or artist name.</p>
+      `;
+
       countEl.textContent = "0 results";
       return;
     }
+
     render(true);
+
     try {
-      const recent = JSON.parse(localStorage.getItem("dulazpot-recent") || "[]");
-      localStorage.setItem("dulazpot-recent", JSON.stringify([currentTerm, ...recent.filter(x => x.toLowerCase() !== currentTerm.toLowerCase())].slice(0,8)));
+      const recent = JSON.parse(
+        localStorage.getItem("dulazpot-recent") || "[]"
+      );
+
+      localStorage.setItem(
+        "dulazpot-recent",
+        JSON.stringify([
+          currentTerm,
+          ...recent.filter(
+            x => normalize(x) !== normalize(currentTerm)
+          )
+        ].slice(0, 8))
+      );
     } catch {}
+
   } catch (error) {
-    statusEl.innerHTML = `<div class="status-icon">!</div><h3>Couldn't load results.</h3><p class="status-error">${escapeHtml(error.message)} Check your connection and try again.</p>`;
-    statusEl.classList.remove("hidden");
+    if (thisRequest !== requestNumber) return;
+
+    statusEl.innerHTML = `
+      <div class="status-icon">!</div>
+      <h3>Couldn't load results.</h3>
+      <p>${escapeHtml(error.message)}</p>
+    `;
   }
 }
-form.addEventListener("submit", e => { e.preventDefault(); search(input.value); });
-filters.forEach(button => button.addEventListener("click", () => {
-  filters.forEach(x => x.classList.toggle("active", x === button));
-  activeType = button.dataset.type;
-  if (currentTerm && allResults.length) render(true);
-}));
-document.querySelectorAll("[data-query]").forEach(button => button.addEventListener("click", () => search(button.dataset.query)));
+
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  search(input.value);
+});
+
+filters.forEach(button => {
+  button.addEventListener("click", () => {
+    filters.forEach(filter => {
+      filter.classList.toggle("active", filter === button);
+    });
+
+    activeType = button.dataset.type;
+
+    if (currentTerm && allResults.length) {
+      render(true);
+    }
+  });
+});
+
+document.querySelectorAll("[data-query]").forEach(button => {
+  button.addEventListener("click", () => {
+    search(button.dataset.query);
+  });
+});
+
 moreBtn.addEventListener("click", () => render(false));
