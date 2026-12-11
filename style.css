@@ -984,3 +984,27 @@ footer p {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--red);
 }
+@media (max-width: 900px) {
+.results-grid {
+grid-template-columns: repeat(4, minmax(0, 1fr));
+gap: 15px;
+}
+}
+@media (max-width: 600px) {
+.results-grid {
+grid-template-columns: repeat(2, minmax(0, 1fr));
+gap: 12px;
+}
+.history-item {
+gap: 9px;
+padding: 10px;
+}
+.history-query {
+font-size: 12px;
+}
+.history-search {
+padding: 8px 9px;
+font-size: 10px;
+}
+}
+</CodeBlock>
