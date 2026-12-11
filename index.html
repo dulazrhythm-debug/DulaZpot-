@@ -1,36 +1,41 @@
+
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080b09">
-  <meta name="description" content="DulaZpot — discover music faster. Find songs, artists and albums, then open them on Spotify.">
-  <title>DulaZpot — Discover Music</title>
+  <meta name="theme-color" content="#09070a">
+  <meta name="description" content="DulaZpot — discover music, save favourites and explore artists.">
+  <title>DulaZpot — Discover Your Music</title>
   <link rel="preconnect" href="https://itunes.apple.com">
-  <link rel="preconnect" href="https://open.spotify.com">
+  <link rel="preconnect" href="https://rss.applemarketingtools.com">
   <link rel="stylesheet" href="style.css">
   <script src="app.js" defer></script>
 </head>
 <body>
-  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+
   <header class="topbar">
-    <a class="brand" href="#" aria-label="DulaZpot home"><span class="brand-mark">D</span><span>DulaZ<span class="green">pot</span></span></a>
+    <a class="brand" href="#" data-home>
+      <span class="brand-mark">D</span>
+      <span>DulaZ<span class="red">pot</span></span>
+    </a>
     <div class="top-note"><span class="live-dot"></span> MUSIC DISCOVERY</div>
   </header>
 
   <main>
-    <section class="hero">
-      <div class="eyebrow"><span class="eyebrow-line"></span> YOUR MUSIC. ONE SEARCH.</div>
+    <section class="hero" id="hero">
+      <div class="eyebrow"><span class="eyebrow-line"></span> YOUR MUSIC. ONE PLACE.</div>
       <h1>Find the music<br>that <span class="gradient-text">moves you.</span></h1>
-      <p class="hero-copy">Search songs, artists and albums in seconds.<br>Find it here. Open it on Spotify.</p>
+      <p class="hero-copy">Discover songs, artists and albums.<br>Save your favourites. Open music on YouTube.</p>
 
       <form id="search-form" class="search-box">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
-        <input id="search-input" type="search" autocomplete="off" placeholder="What do you want to find?" aria-label="Search music">
-        <button id="search-button" type="submit">Search <span>↗</span></button>
+        <input id="search-input" type="search" autocomplete="off" placeholder="Search songs, artists, albums..." aria-label="Search music">
+        <button type="submit">Search <span>↗</span></button>
       </form>
-      <div class="search-hint">Try a song, artist, album, or even a Sinhala title.</div>
-
+      <div class="search-hint">Try a song, artist, album, or Sinhala title.</div>
       <div class="filter-row" role="group" aria-label="Search category">
         <button class="filter active" data-type="all">All</button>
         <button class="filter" data-type="song">Songs</button>
@@ -39,31 +44,105 @@
       </div>
     </section>
 
-    <section class="results-section" aria-live="polite">
-      <div class="section-head">
-        <div><div class="section-kicker" id="result-kicker">START EXPLORING</div><h2 id="result-title">Discover music</h2></div>
-        <div class="result-count" id="result-count"></div>
-      </div>
-      <div id="status" class="status-panel">
-        <div class="status-icon">♫</div>
-        <h3>Your next favourite is out there.</h3>
-        <p>Search above to discover music from around the world.</p>
-        <div class="quick-searches">
-          <button data-query="Yohani">Yohani</button>
-          <button data-query="The Weeknd">The Weeknd</button>
-          <button data-query="A.R. Rahman">A.R. Rahman</button>
-          <button data-query="Taylor Swift">Taylor Swift</button>
+    <section id="home-view" class="page-view">
+      <section class="content-section">
+        <div class="section-head">
+          <div><div class="section-kicker">DISCOVER</div><h2>Trending Songs</h2></div>
+          <span class="result-count">Popular right now</span>
         </div>
-      </div>
-      <div id="results" class="results-grid"></div>
-      <button id="load-more" class="load-more hidden">Load more results</button>
+        <div id="trending-results" class="results-grid"></div>
+      </section>
+
+      <section class="content-section">
+        <div class="section-head">
+          <div><div class="section-kicker">FRESH MUSIC</div><h2>Latest Releases</h2></div>
+          <span class="result-count">New albums</span>
+        </div>
+        <div id="latest-results" class="results-grid"></div>
+      </section>
+
+      <section class="content-section">
+        <div class="section-head">
+          <div><div class="section-kicker">QUICK ACCESS</div><h2>Recent Searches</h2></div>
+          <button class="text-button" data-nav="history">View all ↗</button>
+        </div>
+        <div id="home-history" class="chips"></div>
+      </section>
+    </section>
+
+    <section id="search-view" class="page-view hidden">
+      <section class="content-section">
+        <div class="section-head">
+          <div><div class="section-kicker" id="result-kicker">MUSIC SEARCH</div><h2 id="result-title">Search results</h2></div>
+          <span class="result-count" id="result-count"></span>
+        </div>
+        <div id="status" class="status-panel hidden">
+          <div class="status-icon">♫</div>
+          <h3>Search for your music.</h3>
+          <p>Find songs, artists and albums.</p>
+        </div>
+        <div id="results" class="results-grid"></div>
+        <button id="load-more" class="load-more hidden">Load more results</button>
+      </section>
+    </section>
+
+    <section id="favorites-view" class="page-view hidden">
+      <section class="content-section">
+        <div class="section-head">
+          <div><div class="section-kicker">YOUR COLLECTION</div><h2>My Favorites ❤️</h2></div>
+          <span class="result-count" id="favorite-count"></span>
+        </div>
+        <div id="favorites-results" class="results-grid"></div>
+        <div id="favorites-empty" class="status-panel hidden">
+          <div class="status-icon">♡</div>
+          <h3>No favorites yet.</h3>
+          <p>Tap the heart on a song to save it here.</p>
+        </div>
+      </section>
+    </section>
+
+    <section id="history-view" class="page-view hidden">
+      <section class="content-section">
+        <div class="section-head">
+          <div><div class="section-kicker">YOUR ACTIVITY</div><h2>Recent Searches</h2></div>
+          <button id="clear-history" class="text-button">Clear history</button>
+        </div>
+        <div id="history-list" class="history-list"></div>
+        <div id="history-empty" class="status-panel hidden">
+          <div class="status-icon">◷</div>
+          <h3>No search history.</h3>
+          <p>Your recent searches will appear here.</p>
+        </div>
+      </section>
+    </section>
+
+    <section id="artist-view" class="page-view hidden">
+      <section class="content-section">
+        <button class="text-button back-button" data-nav="home">← Back to Home</button>
+        <div id="artist-profile"></div>
+      </section>
     </section>
   </main>
 
+  <nav class="bottom-nav" aria-label="Main navigation">
+    <button class="nav-item active" data-nav="home">
+      <span class="nav-icon">⌂</span><span>Home</span>
+    </button>
+    <button class="nav-item" data-nav="search">
+      <span class="nav-icon">⌕</span><span>Search</span>
+    </button>
+    <button class="nav-item" data-nav="favorites">
+      <span class="nav-icon">♡</span><span>Favorites</span>
+    </button>
+    <button class="nav-item" data-nav="history">
+      <span class="nav-icon">◷</span><span>History</span>
+    </button>
+  </nav>
+
   <footer>
-    <a class="footer-brand" href="#">DulaZ<span class="green">pot</span></a>
-    <p>Discover here. Listen on Spotify.</p>
-    <small>DulaZpot is an independent music discovery tool and is not affiliated with Spotify or Apple.</small>
+    <a class="footer-brand" href="#" data-home>DulaZ<span class="red">pot</span></a>
+    <p>Discover here. Listen on YouTube.</p>
+    <small>DulaZpot is an independent music discovery tool. Music information provided by Apple iTunes.</small>
   </footer>
 </body>
 </html>
